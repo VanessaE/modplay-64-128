@@ -885,8 +885,8 @@ rts
 ; the fastest reachable pitch within the row is worked out for:
 ;   0xy  arpeggio             highest semitone offset in the argument
 ;   1xx  slide up             period minus rate * (ticks - 1), min 57
-;   4xy/6xy vibrato           period minus 1/16 of itself (a bit more than
-;                             the deepest vibrato goes)
+;   4xy/6xy vibrato           period minus twice the depth (a bit more than
+;                             the wave's peak)
 ;   E1x  fine slide up        period minus x
 ; anything beyond that (a slide continuing over several rows, fine tuning)
 ; is dealt with by promoting the note to a higher level mid-note, in
@@ -938,15 +938,15 @@ multirate_choose_level
 	jmp .mrcl_subtract
 
 .mrcl_vibrato
-	lda mrp_period_hi
-	sta mrp_step_int
-	lda mrp_period_lo
+	cpx #6								; 6xy uses the previous depth, and so
+	beq +								; does 4xy with a depth of zero
+	and #$0f
+	bne ++
++	lda last_vibrato_amplitudes,y
+++	asl
 	sta mrp_step_fract
-	ldx #4
--	lsr mrp_step_int
-	ror mrp_step_fract
-	dex
-	bne -
+	lda #0
+	sta mrp_step_int
 	jmp .mrcl_subtract
 
 .mrcl_extended

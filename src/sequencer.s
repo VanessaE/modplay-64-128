@@ -27,12 +27,7 @@ start_sequencer
 	sta current_track_loop_flags,x
 	sta current_track_gate_flags,x
 
-	sta current_vibrato_step_sizes_ints,x
-	sta current_vibrato_step_sizes_fracts,x
-	sta current_vibrato_fundamental_periods_lows,x
-	sta current_vibrato_fundamental_periods_highs,x
-	sta current_vibrato_top_periods_lows,x
-	sta current_vibrato_top_periods_highs,x
+	sta current_vibrato_positions,x
 	sta last_vibrato_rates,x
 	sta last_vibrato_amplitudes,x
 
@@ -42,7 +37,6 @@ start_sequencer
 	sta seq_prev_commands,x
 	sta seq_command_arguments,x
 
-	sta current_note_periods_fracts,x
 	sta current_note_periods_lows,x
 	sta current_note_periods_highs,x
 
@@ -279,6 +273,9 @@ get_sample_number_and_period
 	lda sample_default_volume_levels,x
 	jsr set_volume
 
+	lda #0								; a new note restarts the vibrato wave
+	sta current_vibrato_positions,y
+
 	ldx seq_cur_track_data_offset
 
 	lda current_fine_tune_values,y
@@ -388,12 +385,10 @@ next_track_pre_tick
 	lda current_track_gate_flags,y
 	bpl dont_run_pre_tick_command
 
-	ldx seq_commands,y					; commands 0-3, 5, and A/10 need to 
-	cpx #10								; run after the fetch/mixer routine,
-	beq dont_run_pre_tick_command		; not before.
-	cpx #5
-	beq dont_run_pre_tick_command
-	cpx #4
+	ldx seq_commands,y					; commands 0-6 and A/10 need to run
+	cpx #10								; after the fetch/mixer routine, not
+	beq dont_run_pre_tick_command		; before.
+	cpx #7
 	bcc dont_run_pre_tick_command
 	cpx #16
 	bcs dont_run_pre_tick_command
@@ -478,12 +473,10 @@ next_track_post_tick
 	lda current_track_gate_flags,y
 	bpl dont_run_post_tick_command
 
-	ldx seq_commands,y					; commands 0-3, 5, and A/10 need to
-	cpx #10								; be run here.
+	ldx seq_commands,y					; commands 0-6 and A/10 need to be
+	cpx #10								; run here.
 	beq run_post_tick_command
-	cpx #5
-	beq run_post_tick_command
-	cpx #4
+	cpx #7
 	bcc run_post_tick_command
 	jmp dont_run_post_tick_command
 
@@ -557,7 +550,7 @@ start_effect_command_jump_table_lows
 	!byte <start_effect_pitch_slide ; portamento to note
 	!byte <start_effect_vibrato
 	!byte <start_effect_pitch_slide_plus_volume_slide
-	!byte <start_effect_vibrato_plus_volume_slide
+	!byte <start_effect_volume_slide ; 6xy keeps the vibrato settings
 	!byte 0
 	!byte 0
 	!byte <run_effect_set_sample_offset
@@ -575,7 +568,7 @@ start_effect_command_jump_table_highs
 	!byte >start_effect_pitch_slide ; portamento to note
 	!byte >start_effect_vibrato
 	!byte >start_effect_pitch_slide_plus_volume_slide
-	!byte >start_effect_vibrato_plus_volume_slide
+	!byte >start_effect_volume_slide
 	!byte 0
 	!byte 0
 	!byte >run_effect_set_sample_offset

@@ -167,6 +167,11 @@ set_pitch_by_table_lookup
 	tax
 
 	jsr steprate_lookup_for_track
+
+; vibrato joins in here, with its own period already looked up.  enter with
+; .X = track number, and the other values as steprate_lookup returns them.
+
+set_pitch_from_lookup
 	sta current_steprates_fracts,x
 	iny
 	lda (utility_pointer),y

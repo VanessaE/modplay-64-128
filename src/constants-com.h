@@ -33,8 +33,7 @@
 
 	low_memory_area = *
 
-	sixteenth_semitones_table_lows		!skip 16
-	sixteenth_semitones_table_highs		!skip 16
+	vibrato_sine_table					!skip 32
 
 	expansion_memory_start_page			!skip 1
 	exp_instr_names_start_page			!skip 1
@@ -308,15 +307,8 @@
 
 	current_pitch_slide_rates			!skip 8
 	current_pitch_bend_dirs				!skip 8 ; 0=pitching down, $80=pitching up
-												; ¯¯\__ vibrato uses this also
 
-	current_vibrato_fundamental_periods_lows	!skip 8
-	current_vibrato_fundamental_periods_highs	!skip 8
-	current_vibrato_top_periods_lows			!skip 8
-	current_vibrato_top_periods_highs			!skip 8
-
-	current_vibrato_step_sizes_fracts	!skip 8
-	current_vibrato_step_sizes_ints		!skip 8
+	current_vibrato_positions			!skip 8
 
 	; these are set when playback starts, and nothing reads them yet
 
@@ -359,7 +351,7 @@
 	sample_default_fine_tunes           !skip 32
 	sample_default_volume_levels        !skip 32
 
-	; about 4 bytes free here on both machines
+	; about 44 bytes free here on both machines
 
 ; ------------------------------------------------------------------------
 
@@ -368,9 +360,10 @@
 	; on C128, $1000-$101f is used for F-key defs, required by the KERNAL.
 	; on C64, $1000-$101f is free space
 
-	current_note_periods_fracts			= $1020 ; 8x3 bytes,
-	current_note_periods_lows			= $1028 ; ¯¯\ fracts only used by vibrato,
-	current_note_periods_highs			= $1030 ;    \__ otherwise it's ignored
+	; $1020-$1027 is free
+
+	current_note_periods_lows			= $1028 ; 8 bytes
+	current_note_periods_highs			= $1030 ; 8 bytes
 
 	fine_tuning_table					= $1038 ; 32 bytes
 	current_fine_tune_values			= $1058 ; 8 bytes
