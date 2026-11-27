@@ -145,6 +145,7 @@ jmp start_effect_volume_slide
 
 run_effect_pitch_slide_plus_volume_slide
 	jsr run_effect_pitch_slide
+	ldy seq_current_track				; the pitch update doesn't preserve .Y
 jmp run_effect_volume_slide
 
 
