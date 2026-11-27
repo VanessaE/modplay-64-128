@@ -40,6 +40,11 @@ run_extended_effect
 	lda #0
 	jmp set_volume
 +
+
+; ECx has nothing to do when the row starts, but it needs an entry in the table
+; below, or the row data visualizer shows it as unimplemented.
+
+extcmd_cut_sample
 rts
 
 extcmd_set_fine_tune
@@ -61,7 +66,7 @@ extended_effect_command_jump_table_lows
 	!byte 0 ; retrigger sample
 	!byte <extcmd_fine_vol_slide_up
 	!byte <extcmd_fine_vol_slide_down
-	!byte 0 ; cut/truncate sample (see run_extended_effect)
+	!byte <extcmd_cut_sample ; (see run_extended_effect)
 	!byte 0 ; delay sample start
 	!byte 0 ; delay pattern
 	!byte 0 ; invert loop
@@ -79,7 +84,7 @@ extended_effect_command_jump_table_highs
 	!byte 0 ; retrigger sample
 	!byte >extcmd_fine_vol_slide_up
 	!byte >extcmd_fine_vol_slide_down
-	!byte 0 ; cut/truncate sample (see run_extended_effect)
+	!byte >extcmd_cut_sample
 	!byte 0 ; delay sample start
 	!byte 0 ; delay pattern
 	!byte 0 ; invert loop
