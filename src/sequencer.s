@@ -19,6 +19,7 @@ start_sequencer
 	sta current_pitch_slide_target_lows,x
 	sta current_pitch_slide_target_highs,x
 	sta current_pitch_slide_rates,x
+	sta last_portamento_rates,x
 	sta current_pitch_bend_dirs,x
 
 	sta current_retrigger_rates,x

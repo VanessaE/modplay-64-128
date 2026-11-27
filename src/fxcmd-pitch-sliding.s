@@ -81,10 +81,18 @@ sp_no_ft
 	ror
 	sta current_pitch_bend_dirs,y
 
+	; only 3xx gives a new speed (5xy's argument is for the volume slide), and
+	; it's remembered apart from the speeds of the other pitch slides.
+
+	lda seq_commands,y
+	cmp #3
+	bne +
 	lda seq_command_arguments,y
 	beq +
+	sta last_portamento_rates,y
+
++	lda last_portamento_rates,y
 	sta current_pitch_slide_rates,y
-  +
 rts
 
 run_effect_pitch_slide

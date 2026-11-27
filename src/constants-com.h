@@ -306,6 +306,7 @@
 	current_sample_volume_levels		!skip 8
 
 	current_pitch_slide_rates			!skip 8
+	last_portamento_rates				!skip 8 ; from 3xx
 	current_pitch_bend_dirs				!skip 8 ; 0=pitching down, $80=pitching up
 
 	current_vibrato_positions			!skip 8
@@ -351,7 +352,7 @@
 	sample_default_fine_tunes           !skip 32
 	sample_default_volume_levels        !skip 32
 
-	; about 44 bytes free here on both machines
+	; about 36 bytes free here on both machines
 
 ; ------------------------------------------------------------------------
 
