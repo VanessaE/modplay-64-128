@@ -21,7 +21,25 @@ start_extended_effect
 	ldx sequencer_temp_x
 rts
 
+; run before each tick of the row is mixed.  only ECx needs that:  it silences
+; the track at the start of tick x, counting from 0, by setting its volume to
+; zero.  the sample keeps playing, so a later volume command can bring it back.
+; if x isn't less than the speed, nothing happens.
+
 run_extended_effect
+	lda seq_command_arguments,y
+	and #$f0
+	cmp #$c0
+	bne +
+	lda seq_command_arguments,y
+	and #$0f
+	clc
+	adc seq_ticks_counter				; this counts down from the speed, so
+	cmp seq_ticks_per_division			; tick x is when x + counter = speed
+	bne +
+	lda #0
+	jmp set_volume
++
 rts
 
 extcmd_set_fine_tune
@@ -43,7 +61,7 @@ extended_effect_command_jump_table_lows
 	!byte 0 ; retrigger sample
 	!byte <extcmd_fine_vol_slide_up
 	!byte <extcmd_fine_vol_slide_down
-	!byte 0 ; cut/truncate sample
+	!byte 0 ; cut/truncate sample (see run_extended_effect)
 	!byte 0 ; delay sample start
 	!byte 0 ; delay pattern
 	!byte 0 ; invert loop
@@ -61,7 +79,7 @@ extended_effect_command_jump_table_highs
 	!byte 0 ; retrigger sample
 	!byte >extcmd_fine_vol_slide_up
 	!byte >extcmd_fine_vol_slide_down
-	!byte 0 ; cut/truncate sample
+	!byte 0 ; cut/truncate sample (see run_extended_effect)
 	!byte 0 ; delay sample start
 	!byte 0 ; delay pattern
 	!byte 0 ; invert loop
