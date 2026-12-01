@@ -498,7 +498,7 @@ one_eighth_semitone			= 1.007246412 ; 2^(1/(12*8))
 semitones_table_origin
 	!for s2, 0, 15 {
 		!zone {
-			!word int((one_semitone ^ s2) * 256)
+			!word int((one_semitone ^ s2) * 256 + 0.5)
 		}
 	}
 
