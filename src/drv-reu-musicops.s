@@ -189,20 +189,25 @@ reu_run_fetch_and_mixer
 			sty DMA_CMD									; 4 + N
 			+C128_STY_CLOCK_FOR_REU
 
+		; compare the pointer against the end address plus one, so that carry
+		; is clear for a pointer that hasn't passed the end.  every path to
+		; the next track must leave it that way, because the steprate ADC
+		; there doesn't clear it.
+
 		.reu_sample_end_check
+			lda current_sample_pointers_lows + .ftrk	; 3
 			!if .ftrk = 0 { !set reu_ckend_l_a = * }
-			lda #0										; 2
-			cmp current_sample_pointers_lows + .ftrk	; 3
+			cmp #0										; 2
 
+			lda current_sample_pointers_mids + .ftrk	; 3
 			!if .ftrk = 0 { !set reu_ckend_m = * }
-			lda #0										; 2
-			sbc current_sample_pointers_mids + .ftrk	; 3
+			sbc #0										; 2
 
+			lda current_sample_pointers_highs + .ftrk	; 3
 			!if .ftrk = 0 { !set reu_ckend_h = * }
-			lda #0										; 2
-			sbc current_sample_pointers_highs + .ftrk	; 3
+			sbc #0										; 2
 
-			bcs .reu_end_of_track_fetch					; 3/2
+			bcc .reu_end_of_track_fetch					; 3/2
 
 			lda current_track_loop_flags + .ftrk		; 3
 			bne .reu_sample_has_loop					; 3/2
@@ -211,14 +216,16 @@ reu_run_fetch_and_mixer
 
 			ldy #.ftrk									; 2
 			jsr reu_silence_track						; a lot 😕
+			clc											; 2
 			jmp .reu_end_of_track_fetch					; 3
 
 		.reu_sample_has_loop
-			sec											; 2
+			; carry is still set from the end check
 			lda current_sample_pointers_lows + .ftrk	; 3
 			!if .ftrk = 0 { !set reu_ckend_l_b = * }
 			sbc #0										; 2
 			sta current_fetch_loop_ofl_amounts + .ftrk	; 3
+			clc											; 2
 			jmp .reu_end_of_track_fetch					; 3
 
 		.reu_move_pointer_to_loop_start_offset
@@ -329,21 +336,29 @@ reu_do_selfmods_for_instrument_change
 	lda reu_selfmod_fetch_segment_base_table+4,x
 	sta utility_pointer+1
 
-	; sample pointer LSB end-check offset
-	ldy #(reu_ckend_l_a - reu_fetch_segment_start + 1)
+	; the loop overflow amount is counted from the end address itself...
+	ldy #(reu_ckend_l_b - reu_fetch_segment_start + 1)
 	lda current_sample_end_addr_lows,x
 	sta (utility_pointer),y
-	ldy #(reu_ckend_l_b - reu_fetch_segment_start + 1)
+
+	; ...while the end check compares against the end address plus one
+
+	; end-check LSB
+	ldy #(reu_ckend_l_a - reu_fetch_segment_start + 1)
+	clc
+	adc #1
 	sta (utility_pointer),y
 
 	; end-check mid byte
 	ldy #(reu_ckend_m - reu_fetch_segment_start + 1)
 	lda current_sample_end_addr_mids,x
+	adc #0
 	sta (utility_pointer),y
 
 	; end-check MSB
 	ldy #(reu_ckend_h - reu_fetch_segment_start + 1)
 	lda current_sample_end_addr_highs,x
+	adc #0
 	sta (utility_pointer),y
 rts
 
