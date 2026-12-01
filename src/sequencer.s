@@ -270,10 +270,15 @@ get_sample_number_and_period
 	lda enqueued_sample_numbers,y		; new sample number? gate it...
 	jsr start_sample
 
+	ldx seq_cur_track_data_offset		; only a row that names a sample resets
+	lda seq_current_row_data,x			; the volume to the sample's default;
+	beq .keep_volume					; a note alone keeps the current one
+
 	ldx current_sample_numbers,y
 	lda sample_default_volume_levels,x
 	jsr set_volume
 
+.keep_volume
 	lda #0								; a new note restarts the vibrato wave
 	sta current_vibrato_positions,y
 
