@@ -9,12 +9,17 @@
 ;
 ; for the pitch value, a larger value gives higher pitches
 ; for the tempo value, a larger value gives a slower tempo
+;
+; the pitch values are 16 * 3546895 (the PAL Amiga's Paula clock) / CPU
+; clock, in 8.8 fixed point, so that both video standards play at PAL
+; ProTracker pitch.  the tempo values are 2.5 * CPU clock / 16, i.e. the
+; number of 16-sample blocks per tick, times the ISR interval and the BPM.
 
-pitch_fine_adjust_constant_pal = 58
-pitch_fine_adjust_constant_ntsc = 55
+pitch_fine_adjust_constant_pal = 14746		; 57.60
+pitch_fine_adjust_constant_ntsc = 14205		; 55.49
 
-tempo_fine_adjust_constant_pal = 153923
-tempo_fine_adjust_constant_ntsc = 159778
+tempo_fine_adjust_constant_pal = 153945
+tempo_fine_adjust_constant_ntsc = 159801
 
 
 ; enter with .A = desired output resolution
@@ -208,13 +213,14 @@ generate_tempo_table
 rts
 
 generate_period_table
-	lda #pitch_fine_adjust_constant_pal
+	lda #<pitch_fine_adjust_constant_pal
+	ldx #>pitch_fine_adjust_constant_pal
 	bit pal_flag
 	bmi +
-	lda #pitch_fine_adjust_constant_ntsc
+	lda #<pitch_fine_adjust_constant_ntsc
+	ldx #>pitch_fine_adjust_constant_ntsc
 +	sta multiplicand_a
-	lda #0
-	sta multiplicand_a+1
+	stx multiplicand_a+1
 
 	lda isr_trigger_interval
 	sta multiplicand_b
@@ -244,16 +250,19 @@ generate_period_table
 	adc #0
 	sta fill_copy_target+1
 
+; the constant is already scaled by 256, so dividing the product by the
+; period gives the step rate in 8.8 fixed point.
+
 -	lda #0
-	sta dividend
+	sta dividend+3
 	sta divisor+2
 
 	lda product
-	sta dividend+1
+	sta dividend
 	lda product+1
-	sta dividend+2
+	sta dividend+1
 	lda product+2
-	sta dividend+3
+	sta dividend+2
 
 	lda utility_counter
 	sta divisor
