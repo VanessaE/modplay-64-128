@@ -9,7 +9,7 @@ run_effect_set_speed
 	lda #1
 	jmp ++
 
-+	cmp #33
++	cmp #32								; $20 and up set the tempo
 	bcc ++
 	sta seq_tempo_bpm
 	bcs set_mixer_loops_per_tick
