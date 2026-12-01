@@ -215,4 +215,29 @@ fine_tuning_mult_b_is_preset
 	asl product+1
 	rol product+2
 	rol product+3
+
+	; keep the result within the player's period limits, 57 to 1712
+
+	lda product+3
+	bne .check_longest_period
+
+	lda product+2
+	cmp #57
+	bcs .period_in_range
+	lda #57
+	sta product+2
+	rts
+
+.check_longest_period
+	lda #<1712
+	cmp product+2
+	lda #>1712
+	sbc product+3
+	bcs .period_in_range
+	lda #<1712
+	sta product+2
+	lda #>1712
+	sta product+3
+
+.period_in_range
 rts
