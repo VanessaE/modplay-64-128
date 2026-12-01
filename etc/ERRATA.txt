@@ -18,9 +18,63 @@
   related effects' rate parameters (such as used by slide or tremolo) by that
   ratio, capped as necessary.
 
+* Speed:  mono-specific mixer and audio ISR, for the stock C64 and C128
+  builds.  When stereo is off, the mixer sums all four tracks into one
+  buffer (41 cycles per pair instead of 44, and no ROR for the DAC), and the
+  ISR saves only .A and reads the sample through a self-modified lda abs,
+  whose low byte it advances with inc abs.  Estimated 36 cycles instead of
+  50-52 per output sample, about 16-19 saved.  Not for SCPU, where
+  self-modifying code in a per-sample ISR may interact badly with its cache
+  (unchecked).  Update each driver's *_set_isr_cycle_count to match.  The
+  dithered SID driver needs X for its table lookup and gains only 4-6.
+
+* Speed:  cheaper sample-end check in the fetch loop.  The exact check
+  (lda/cmp/lda/sbc/lda/sbc/bcc, about 18 cycles per track per block) almost
+  never fires.  Compare the pointer's page bytes first, and do the exact
+  check only near the end.  Saves about 10 cycles per track per block, or
+  2-3 per output sample.
+
+* Speed:  one fetch and mix pass per 32 samples instead of 16.  Most of the
+  fetch cost is fixed per track per pass (about 34 cycles of register writes
+  plus the pointer update), so this saves about 11 cycles per output sample.
+  The unrolled mixer grows, and the pitch self-mod writes 32 offsets
+  instead of 16, roughly doubling its ~500 cycles per track per pitch
+  change, which hurts vibrato- and arpeggio-heavy tunes.
+
+* Speed, SCPU only:  skip REU register writes whose value has not changed
+  (BANK, length).  Each write costs about 20 turbo cycles there.  On a
+  stock C64 the compare costs as much as the write.
+
+* Timing:  shrink the sequencer fudge margin once multirate makes the
+  worst-case fetch cost close to the typical one.  Measure with profiler.s
+  first, since the margin also covers sequencer time.  (The profiler build
+  does not assemble right now, even at the baseline.)
+
+* Memory:  pack the volume tables by storing sample data as 7 bits (b>>1).
+  Each table then needs 128 bytes and volumes v and v+32 share a page, for
+  64 x 128 = 8 KB in the 6- and 7-bit modes, with no speed change.  Worst
+  case error is 1 output LSB (mean 0.05-0.1).  The packing comes out one
+  page short, so volumes 0 and 1 have to live elsewhere, via a
+  volume-to-address map.  The signed-to-unsigned conversion in
+  loader-common.s gets a shift, and every $80 silence fill in sample data
+  (including loader-uci.s) becomes $40; output-buffer fills stay.  Only
+  worth doing if the space is needed.
+
 ####################
 ##  KNOWN ISSUES  ##
 ####################
+
+* SCPU, VICE only:  the SCPU build hangs at startup in xscpu64 (seen in
+  3.10), after the booter has loaded the main program and before the
+  main menu appears.  This is an emulator bug, not a bug in the player:
+  REU DMA never completes there.  The first stash in init (the audio
+  driver images) leaves the REU untouched and the DMA registers
+  unchanged, so the later fetch of the driver images reads back zeros,
+  and the jump into the empty transient image runs away through the
+  $AA-filled RAM and wraps around into zero page, which is where the
+  monitor shows the PC.  Real SuperCPU hardware is not affected.  Test
+  the SCPU build on hardware, or in a VICE version where this has been
+  fixed.
 
 * ALL:  going up one level to parent directory seems to crash the program
   after loading its contents.
@@ -134,31 +188,68 @@
 				better results overall
 	<algorithm> but thats also dependant on the mod itself too
 
-Some bug reports/notes from janh:
+Report from janh, reduced to what is still open:
 
-[07-06 21:17] <janh> VanessaE, ok some result, #1 - the vibrato appears to be
-					too slow, so that the sound detunes. they arent too fast,
-					they are too slow, even at only 404
-[07-06 21:18] <janh> ofcourse, this has to do with the bpm..
-[07-06 21:19] <janh> VanessaE, 1-2 slides, seem to work flawless
-[07-06 21:20] <janh> ok, another observation: fast vibratos dont detune, slow
-					one do
-[07-06 21:21] <janh> VanessaE, and looping samples loop too fast, it also has
-					to do with bpm
-[07-06 21:27] <janh> VanessaE, and this: when Axx sustain is on, and there is
-					no sample nr but just 0, it should sustain the sound. not
-					stop it
-[07-06 21:29] <janh> C-3 00 A07 the sound cuts off, it shoudl not.
-					C-3 01 A07 is a regular note hit and initializes the
-					sample, then it should be allowed to loop, even if the
-					next note is C-4 00 xxx
-[07-06 21:30] <janh> for reference, play cream of the earth by romeo knight
-[07-06 21:30] <janh> and examine the chords
-[07-06 21:30] <janh> if you get that right, then over 50% of jogeir mods will
-					be happy
-[07-06 21:33] <janh> VanessaE, a 0 instrument note hit has always been a note
-					hit, but at the current sample position, from previous
-					note
-[07-06 21:34] <janh> so those 0 samples, must start from where the
-					execute/loop has reached
-[07-06 21:34] <janh> it is often used to make echoes
+* A note with sample number 00 should not restart the sample.  By janh's
+  account it should hit the note at the sample's current play position,
+  carrying on from wherever the previous note has got to (inside its loop,
+  if it has reached it).  Jogeir's modules use this to make echoes.  Here
+  the previous sample restarts from its beginning, because start_sample
+  resets the pointers.  Test module:  "Cream of the Earth" by Romeo Knight;
+  listen to the chords.
+
+  Not checked against a reference player.  A cheap fix would leave the
+  pointers and the loop overflow count alone when the track is still gated
+  (and restart normally if the sample has ended).  On the multirate builds,
+  a note that changes the decimation level would also need the position
+  rescaled.  Parked for now.
+
+
+############################
+##  BUGS FOUND BY CLAUDE  ##
+############################
+
+Found by reading the source on 2026-12-01, after the optimization and
+ProTracker-accuracy patches.  Nothing here has been run in VICE or on
+hardware.  Bugs from the same review that have since been fixed are not
+listed.
+
+* E1x and E2x (fine pitch slides) use a stale slide target.
+  extcmd_fine_slide_up/down (fxcmd-pitch-sliding.s) never set
+  current_pitch_slide_target_*, but they jump into slide_pitch_up/down,
+  whose "reached the target" test then snaps the period to whatever the
+  last 1xx, 2xx or 3xx left there (0 after startup).  E1x after a 2xx, or
+  after a 3xx toward a lower pitch, jumps to the old target.  E2x after
+  startup, a 1xx or a 3xx toward a higher pitch does the same, and after
+  startup that sets period 0, a step rate of 0.  Fix:  set the target to
+  57 / 1712 first, as 1xx and 2xx do.
+
+* Arpeggio leaves the step rate on its last note.  After a 0xy row the
+  track keeps the step rate of the last tick's note until something sets
+  the pitch again, because stop_vibrato_check only restores it after 4xy
+  and 6xy.  At the default 6 ticks per row (and at 3) the last tick is the
+  second arpeggio note, so a following row with no note plays at that
+  pitch.  Fix:  also restore the pitch when the previous row was an
+  arpeggio (seq_prev_commands does not keep the argument, so 0 00 looks
+  the same as 0xy).
+
+* A sample number without a note takes the volume from the wrong sample.
+  In slide_or_no_period_set_vol (sequencer.s), a row that names a sample
+  but sets no new note (or has 3xx or 5xy) reads the default volume from
+  current_sample_numbers, the sample now playing, instead of the sample
+  the row names (enqueued_sample_numbers).  ProTracker uses the named
+  sample's volume.
+
+* Loader:  stale low byte after an unrolled loop.  In parse_instruments
+  (decode-mod.s), after a looping sample whose loop is small enough to
+  unroll, the low byte of parse_header_sample_pointer is left holding
+  (loop_end + loop_len) & $FF instead of 0.  The next sample's end address
+  (its length plus that pointer) is then up to 255 bytes too far, so it
+  plays up to a page of padding past its real end.  Fix:  clear the low
+  byte after the unroll reservation.
+
+* Effects that are still no-ops:  7xy (tremolo), E3x (glissando), E4x
+  (vibrato waveform; vibrato is always a sine), E6x (pattern loop), E7x
+  (tremolo waveform), E9x (retrigger), EDx (note delay), EEx (pattern
+  delay) and EFx (invert loop).  E0x (filter) has no use here.  E6x, E9x
+  and EDx are common in real modules.
