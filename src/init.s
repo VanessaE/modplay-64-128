@@ -507,10 +507,10 @@ semitones_table_origin
 
 fine_tuning_table_origin
 	!for ft, 0, -7 {
-		!word int((one_eighth_semitone ^ ft) * 32768)
+		!word int((one_eighth_semitone ^ ft) * 32768 + 0.5)
 	}
 	!for ft, 8, 1 {
-		!word int((one_eighth_semitone ^ ft) * 32768)
+		!word int((one_eighth_semitone ^ ft) * 32768 + 0.5)
 	}
 
 ; the first half of a sine wave, 255 * sin(index * pi / 32)

@@ -216,6 +216,16 @@ fine_tuning_mult_b_is_preset
 	rol product+2
 	rol product+3
 
+	; round to the nearest period:  the top bit left in product+1 is the
+	; first bit of the fraction
+
+	bit product+1
+	bpl .rounded
+	inc product+2
+	bne .rounded
+	inc product+3
+.rounded
+
 	; keep the result within the player's period limits, 57 to 1712
 
 	lda product+3
