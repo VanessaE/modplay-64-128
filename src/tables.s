@@ -140,6 +140,34 @@ use7bit
 	bne -
 rts
 
+; add half of the 24-bit divisor to the 32-bit dividend, so that the
+; quotient of the division which follows is rounded to the nearest value.
+; trashes .A
+
+round_dividend
+	lda divisor+2
+	lsr
+	pha
+	lda divisor+1
+	ror
+	pha
+	lda divisor
+	ror									; the low byte of half the divisor
+
+	clc
+	adc dividend
+	sta dividend
+	pla
+	adc dividend+1
+	sta dividend+1
+	pla
+	adc dividend+2
+	sta dividend+2
+	bcc +
+	inc dividend+3
+  +
+rts
+
 generate_tempo_table
 	lda #0
 	ldy #31
@@ -190,6 +218,7 @@ generate_tempo_table
 	lda product+2
 	sta divisor+2
 
+	jsr round_dividend
 	jsr divide_32by24
 
 	ldx temp_abs_x
@@ -269,6 +298,7 @@ generate_period_table
 	lda utility_counter+1
 	sta divisor+1
 
+	jsr round_dividend
 	jsr divide_32by24
 
 	ldy #0
